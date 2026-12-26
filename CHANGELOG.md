@@ -3,14 +3,15 @@
 All notable changes to bi-agent-kit are documented here. The format follows
 Keep a Changelog, and the project follows semantic versioning.
 
-## Unreleased
+## 0.2.0 - 2026-12-25
 
 ### Added
 
 - Four server templates: Fabric IQ MCP, Databricks SQL MCP, BigQuery MCP
   (read-only by default), and Tableau MCP.
 - `doctor --live` connects to each installed server and lists its tools,
-  without calling any of them.
+  without calling any of them. It lists what it will run or contact and asks
+  first; `--yes` skips the question.
 - A weekly startup test that launches the template servers and opens an issue
   when one stops working.
 
