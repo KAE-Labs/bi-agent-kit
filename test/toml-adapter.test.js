@@ -1,7 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parse } from "smol-toml";
-import { readTomlServers, setTomlServer, removeTomlServer } from "../lib/toml-adapter.js";
+import { parse as parseToml } from "smol-toml";
+import { readTomlServers as readServers, setTomlServer, removeTomlServer } from "../lib/toml-adapter.js";
+
+// smol-toml returns objects without a prototype, which strict deepEqual treats
+// as different from literals. Compare the data only.
+const plain = (value) => JSON.parse(JSON.stringify(value));
+const parse = (text) => plain(parseToml(text));
+const readTomlServers = (text) => plain(readServers(text));
 
 test("readTomlServers returns an empty object for empty file text", () => {
   assert.deepEqual(readTomlServers(""), {});

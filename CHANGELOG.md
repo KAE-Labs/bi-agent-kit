@@ -3,6 +3,18 @@
 All notable changes to bi-agent-kit are documented here. The format follows
 Keep a Changelog, and the project follows semantic versioning.
 
+## Unreleased
+
+### Fixed
+
+- Leaving a setup question blank no longer crashes the installer.
+
+### Changed
+
+- Updated `@clack/prompts` to 1.9.0 and `smol-toml` to 1.9.1. Node 20.12 or
+  later is now required.
+- The Power BI server is described as generally available.
+
 ## 0.2.0 - 2026-12-25
 
 ### Added
