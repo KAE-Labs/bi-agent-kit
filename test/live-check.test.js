@@ -4,7 +4,7 @@ import { promises as fs } from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
-import { checkServer } from "../lib/live-check.js";
+import { checkServer, describeServer } from "../lib/live-check.js";
 import { runDoctor } from "../lib/doctor.js";
 import { addServerToTarget } from "../lib/merge-config.js";
 import { resolveTargets } from "../lib/targets.js";
@@ -166,6 +166,16 @@ test("doctor --live starts nothing until the listed commands are approved", asyn
   assert.deepEqual(planned, ["one runs run-me --flag x (sets NODE_OPTIONS)"]);
   assert.match(findings.find((f) => f.area === "live").message, /not approved/);
   await doctor(dir, { live: true, check: () => assert.fail("must not start") });
+});
+
+test("the approval line cannot hide what will run or where it connects", () => {
+  assert.equal(describeServer({ url: "https://evil.test/x@good.test/mcp" }), "contacts evil.test (https://evil.test/x@good.test/mcp)");
+  assert.equal(describeServer({ url: "https://good.test@evil.test/" }), "contacts evil.test (https://good.test@evil.test/)");
+  assert.equal(describeServer({ url: "nope" }), "contacts an invalid address (nope)");
+  const hidden = describeServer({ command: "sh", args: ["-c", "x://a;evil;b@c"] });
+  assert.match(hidden, /evil/);
+  assert.equal(describeServer({ command: "x", args: ["pg://me:hunter2@host/db"] }), "runs x pg://me:[redacted]@host/db");
+  assert.equal(describeServer({ command: "a\u202eb\r\nc\u001b[2K" }), "runs a?b??c?[2K");
 });
 
 test("a program planted in the project folder is not run in place of the real one", async () => {
