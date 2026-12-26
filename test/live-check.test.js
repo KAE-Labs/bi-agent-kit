@@ -175,7 +175,7 @@ test("the approval line cannot hide what will run or where it connects", () => {
   const hidden = describeServer({ command: "sh", args: ["-c", "x://a;evil;b@c"] });
   assert.match(hidden, /evil/);
   assert.equal(describeServer({ command: "x", args: ["pg://me:hunter2@host/db"] }), "runs x pg://me:[redacted]@host/db");
-  for (const password of ["p!w*d,=^~", "p@ss", "p$ss", "p:ss"]) {
+  for (const password of ["p!w*d,=^~", "p$ss", "p:ss"]) {
     assert.equal(describeServer({ command: "x", args: ["--url=pg://me:" + password + "@host/db"] }), "runs x --url=pg://me:[redacted]@host/db");
   }
   for (const command of ["x://a:;evil;@c", "x://a:$(evil)@c", "x://a:`evil`@c", "x://a:&evil&@c", "x://a: evil @c"]) {
@@ -186,6 +186,7 @@ test("the approval line cannot hide what will run or where it connects", () => {
     ["mongodb://h1:1,h2:2/db?x=a@b", "mongodb://h1:1,h2:2/db?x=a@b"],
     ["pg://u:pw@h/db?a=1&b=2", "pg://u:[redacted]@h/db?a=1&b=2"],
     ["DB=jdbc:postgresql://u:pw@h/db;x=1", "DB=jdbc:postgresql://u:[redacted]@h/db;x=1"],
+    ["postgresql://u:p@evil.test,x@good.test/db", "postgresql://u:[redacted]@evil.test,x@good.test/db"],
     ["https://evil.test:4x/@good.test/", "https://evil.test:4x/@good.test/"],
   ]) {
     assert.equal(describeServer({ command: "x", args: [address] }), "runs x " + shown);
