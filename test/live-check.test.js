@@ -170,11 +170,18 @@ test("doctor --live starts nothing until the listed commands are approved", asyn
 
 test("the approval line cannot hide what will run or where it connects", () => {
   assert.equal(describeServer({ url: "https://evil.test/x@good.test/mcp" }), "contacts evil.test (https://evil.test/x@good.test/mcp)");
-  assert.equal(describeServer({ url: "https://good.test@evil.test/" }), "contacts evil.test (https://good.test@evil.test/)");
+  assert.equal(describeServer({ url: "https://good.test@evil.test/" }), "contacts evil.test (https://[redacted]@evil.test/)");
   assert.equal(describeServer({ url: "nope" }), "contacts an invalid address (nope)");
   const hidden = describeServer({ command: "sh", args: ["-c", "x://a;evil;b@c"] });
   assert.match(hidden, /evil/);
   assert.equal(describeServer({ command: "x", args: ["pg://me:hunter2@host/db"] }), "runs x pg://me:[redacted]@host/db");
+  for (const password of ["p!w*d,=^~", "p@ss", "p$ss", "p#ss", "p/ss?x", "p:ss"]) {
+    assert.equal(describeServer({ command: "x", args: ["--url=pg://me:" + password + "@host/db"] }), "runs x --url=pg://me:[redacted]@host/db");
+  }
+  for (const command of ["x://a:;evil;@c", "x://a:$(evil)@c", "x://a:`evil`@c", "x://a:&evil&@c", "x://a: evil @c"]) {
+    assert.equal(describeServer({ command: "sh", args: ["-c", command] }), "runs sh -c " + command);
+  }
+  assert.match(describeServer({ url: "https://evil.test:4x/@good.test/" }), /evil\.test/);
   assert.equal(describeServer({ command: "a\u202eb\r\nc\u001b[2K" }), "runs a?b??c?[2K");
 });
 
