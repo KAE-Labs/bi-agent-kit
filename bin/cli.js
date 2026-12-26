@@ -367,11 +367,26 @@ async function runList({ dir, json }) {
   clack.outro("Done.");
 }
 
-async function runDoctor({ dir, homedir, platform, json, live }) {
+async function runDoctor({ dir, homedir, platform, json, live, yes }) {
   const { runDoctor: doctor } = await import("../lib/doctor.js");
-  const spinner = live && !json ? clack.spinner() : null;
-  if (spinner) spinner.start("Connecting to each installed server (the first run may download packages)");
-  const findings = await doctor({ dir, homedir, platform, live });
+  if (live && !yes && (json || !process.stdin.isTTY)) {
+    console.error("doctor --live runs the commands in your config files. Add --yes to approve that when there is no prompt.");
+    process.exit(1);
+  }
+  let spinner = null;
+  const confirmLive = async (planned) => {
+    if (!yes) {
+      clack.log.warn("This will start or contact these servers from your config files:\n" + planned.join("\n"));
+      const proceed = await clack.confirm({ message: "Do you trust these and want to continue?", initialValue: false });
+      if (clack.isCancel(proceed) || !proceed) return false;
+    }
+    if (!json) {
+      spinner = clack.spinner();
+      spinner.start("Connecting to each installed server (the first run may download packages)");
+    }
+    return true;
+  };
+  const findings = await doctor({ dir, homedir, platform, live, confirmLive });
   if (spinner) spinner.stop("Connection checks finished.");
 
   if (json) {
@@ -1043,6 +1058,9 @@ async function runExport(parsed) {
 }
 
 async function main(parsed) {
+  // Stops Windows from running a program planted in the project folder in place
+  // of the one on PATH.
+  process.env.NoDefaultCurrentDirectoryInExePath = "1";
   if (parsed.help) {
     printHelp();
     process.exit(0);
@@ -1070,7 +1088,7 @@ async function main(parsed) {
   }
 
   if (parsed.command === "doctor") {
-    await runDoctor({ dir: process.cwd(), homedir: os.homedir(), platform: process.platform, json: parsed.json, live: parsed.live });
+    await runDoctor({ dir: process.cwd(), homedir: os.homedir(), platform: process.platform, json: parsed.json, live: parsed.live, yes: parsed.yes });
     return;
   }
 

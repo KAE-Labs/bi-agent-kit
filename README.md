@@ -71,7 +71,7 @@ Health-checks everything previously installed: the manifest, each config file, w
 npx bi-agent-kit doctor --live
 ```
 
-Also starts (or contacts) each installed server, connects the way your AI tool would, and reports how many tools it lists. It never calls a tool, so it does not read or change your data, and it hides your configured values in any error it prints. Remote servers that need a browser sign-in are reported as reachable, with sign-in untested. Because it runs the commands in your config files, only use it in projects you trust.
+Also starts (or contacts) each installed server, connects the way your AI tool would, and reports how many tools it lists. It never calls a tool, so it does not read or change your data, and it hides your configured values in any error it prints. Remote servers that need a browser sign-in are reported as reachable, with sign-in untested. Because it runs the commands in your config files, it lists them and asks first. Only approve projects you trust. Add `--yes` to skip the question in scripts or with `--json`.
 
 ```
 npx bi-agent-kit reconfigure

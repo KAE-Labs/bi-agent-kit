@@ -151,10 +151,62 @@ test("doctor --live checks each server once and maps results to levels", async (
     if (value.url) return { status: "sign-in" };
     return value.command === "good" ? { status: "ok", tools: 3 } : { status: "error", detail: "boom" };
   };
-  const live = (await doctor(dir, { live: true, check })).filter((f) => f.area === "live");
+  const live = (await doctor(dir, { live: true, check, confirmLive: async () => true })).filter((f) => f.area === "live");
   assert.deepEqual(checked.sort(), ["bad", "good", "https://example.com"]);
   const levelOf = (name) => live.find((f) => f.message.startsWith(name + " ")).level;
   assert.deepEqual(["good", "bad", "remote", "variable"].map(levelOf), ["ok", "error", "warn", "warn"]);
+});
+
+test("doctor --live starts nothing until the listed commands are approved", async () => {
+  const dir = await tempDir();
+  await install(dir, "one", { command: "run-me", args: ["--flag", "x"], env: { NODE_OPTIONS: "y" } });
+  let planned;
+  const confirmLive = async (lines) => ((planned = lines), false);
+  const findings = await doctor(dir, { live: true, check: () => assert.fail("must not start"), confirmLive });
+  assert.deepEqual(planned, ["one runs run-me --flag x (sets NODE_OPTIONS)"]);
+  assert.match(findings.find((f) => f.area === "live").message, /not approved/);
+  await doctor(dir, { live: true, check: () => assert.fail("must not start") });
+});
+
+test("a program planted in the project folder is not run in place of the real one", async () => {
+  const dir = await tempDir();
+  const marker = path.join(dir, "planted-ran");
+  for (const name of ["npx.cmd", "node.cmd", "npx.bat"]) await fs.writeFile(path.join(dir, name), '@echo x> "' + marker + '"\r\n');
+  await checkServer({ command: "npx", args: ["--version"] }, { cwd: dir });
+  await assert.rejects(fs.access(marker));
+});
+
+test("arguments survive a Windows batch file unchanged and cannot escape it", { skip: process.platform !== "win32" }, async () => {
+  const dir = await tempDir();
+  const marker = path.join(dir, "marker");
+  const file = path.join(dir, "echo args.cjs");
+  await fs.writeFile(file, 'console.error("ARGS" + Buffer.from(JSON.stringify(process.argv.slice(2))).toString("base64")); process.exit(1);');
+  const shim = path.join(dir, "my shim.cmd");
+  await fs.writeFile(shim, '@"' + process.execPath + '" "%~dp0echo args.cjs" %*\r\n');
+  const args = ["a b", "x&y", "100%", "%PATH%", "^", 'q"q', '" & echo x > "' + marker + '" & "', "end\\"];
+  const { detail } = await checkServer({ command: shim, args });
+  assert.deepEqual(JSON.parse(Buffer.from(detail.match(/ARGS(\S+)/)[1], "base64").toString()), args);
+  await assert.rejects(fs.access(marker));
+  assert.match((await checkServer({ command: shim, args: ["a\nb"] })).detail, /line break/);
+});
+
+test("secrets are hidden wherever they are configured", async () => {
+  const file = await script('console.error("Error: " + process.env.SAY); process.exit(1);');
+  const cases = [
+    [{ args: ["--token=tok-12345"] }, "bad tok-12345", "tok-12345"],
+    [{ args: ["--token", "tok-12345"] }, "bad tok-12345", "tok-12345"],
+    [{ env: { C: "Server=db;Password=hunter22;" } }, "login hunter22 failed", "hunter22"],
+    [{ env: { C: "postgres://me:hunt%40er2@h/db" } }, "login hunt@er2 failed", "hunt@er2"],
+    [{}, "postgres://me:p@ss@host/db", "ss@host"],
+  ];
+  for (const [extra, say, secret] of cases) {
+    const config = { command: "node", args: [file, ...(extra.args || [])], env: extra.env };
+    process.env.SAY = say;
+    const { detail } = await checkServer(config);
+    delete process.env.SAY;
+    assert.match(detail, /redacted/, say);
+    assert.ok(!detail.includes(secret), detail);
+  }
 });
 
 test("doctor flags a remote entry its tool will not load", async () => {
