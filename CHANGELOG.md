@@ -3,7 +3,7 @@
 All notable changes to bi-agent-kit are documented here. The format follows
 Keep a Changelog, and the project follows semantic versioning.
 
-## Unreleased
+## 0.2.1 - 2026-12-25
 
 ### Fixed
 
