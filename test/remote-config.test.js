@@ -80,3 +80,15 @@ test("remoteShapeProblem flags the entries version 0.1.1 wrote", () => {
   assert.equal(remoteShapeProblem(old, ["cursor-user"]), null);
   assert.equal(remoteShapeProblem({ command: "npx" }, ["claude-desktop"]), null);
 });
+
+test("Fabric IQ uses the address Entra accepts for tools that sign in with the user's own app", async () => {
+  const template = JSON.parse(await (await import("node:fs/promises")).readFile(new URL("../templates/fabriciq-mcp.json", import.meta.url), "utf8"));
+  const accepted = "https://api.fabric.microsoft.com/v1/mcp/fabriciq";
+  const claude = configForTarget(template, ["claude-code"]).config;
+  assert.deepEqual(claude, { type: "http", url: accepted, oauth: { clientId: template.config.oauth.clientId, callbackPort: 8080 } });
+  for (const tool of ["cursor", "gemini", "codex", "junie"]) {
+    const { config } = configForTarget(template, [tool]);
+    assert.equal(config.url || config.httpUrl, accepted);
+  }
+  for (const tool of ["copilot-cli", "copilot-vscode"]) assert.equal(configForTarget(template, [tool]).config.url, template.config.url);
+});

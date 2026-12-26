@@ -182,7 +182,7 @@ A weekly scheduled workflow (`.github/workflows/freshness.yml`) checks that ever
 Fabric IQ, Databricks, and Snowflake are remote, and every AI tool expects a different format for those. `bi-agent-kit` writes the right one for each tool, and skips a pairing the tool cannot run, with the reason:
 
 - **Claude Desktop** config files only support local servers, so all three are skipped there.
-- **Fabric IQ** signs in through Microsoft Entra ID. GitHub Copilot works without extra setup; Claude Code, Cursor, Gemini CLI, Codex CLI, and Junie need the client ID of an Entra app you register, and the setup walkthrough explains how. Windsurf and Roo Code have no documented setting for a client ID, so it is skipped there.
+- **Fabric IQ** signs in through Microsoft Entra ID. GitHub Copilot works without extra setup; Claude Code, Cursor, Gemini CLI, Codex CLI, and Junie need the client ID of an Entra app you register, and the setup walkthrough explains how. Those tools get the server's `api.fabric.microsoft.com` address, because Entra rejects sign-ins for the main one with `AADSTS9010010`. Windsurf and Roo Code have no documented setting for a client ID, so it is skipped there.
 
 If you installed Snowflake with version 0.1.1 or earlier, run `npx bi-agent-kit doctor`: it flags entries your tool cannot load, and `reconfigure` rewrites them.
 

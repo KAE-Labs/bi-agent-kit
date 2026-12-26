@@ -10,5 +10,6 @@
       "clientId": "REPLACE_WITH_YOUR_ENTRA_APP_CLIENT_ID"
     }
   },
-  "notes": "Consumption counterpart to the Power BI MCP authoring server. GitHub Copilot has its own registered sign-in app and needs no client ID; other tools need an Entra app registration because Entra does not support dynamic client registration. Service principals are not supported. Row-level and object-level security still apply."
+  "ownClientUrl": "https://api.fabric.microsoft.com/v1/mcp/fabriciq",
+  "notes": "Tools that sign in with your own Entra app use the api.fabric.microsoft.com address, because Entra rejects the main one as an unknown resource (AADSTS9010010). Consumption counterpart to the Power BI MCP authoring server. GitHub Copilot has its own registered sign-in app and needs no client ID; other tools need an Entra app registration because Entra does not support dynamic client registration. Service principals are not supported. Row-level and object-level security still apply."
 }
