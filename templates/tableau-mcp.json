@@ -1,0 +1,16 @@
+{
+  "id": "tableau",
+  "label": "Tableau MCP",
+  "description": "Official Tableau server for querying published data sources and exploring workbooks and views on Tableau Cloud or Server. Npm package tableau/mcp-server.",
+  "config": {
+    "command": "npx",
+    "args": ["-y", "@tableau/mcp-server@latest"],
+    "env": {
+      "SERVER": "REPLACE_WITH_YOUR_TABLEAU_SERVER_URL",
+      "SITE_NAME": "REPLACE_WITH_YOUR_TABLEAU_SITE_NAME",
+      "PAT_NAME": "REPLACE_WITH_YOUR_TABLEAU_PAT_NAME",
+      "PAT_VALUE": "REPLACE_WITH_YOUR_TABLEAU_PAT_VALUE"
+    }
+  },
+  "notes": "Requires Node.js 22.7.5 or later. SERVER is the full URL, for example https://10ax.online.tableau.com. Create the personal access token under My Account Settings in Tableau. Tableau Cloud customers can use the hosted server at https://mcp.tableau.com instead."
+}

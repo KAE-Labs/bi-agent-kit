@@ -25,6 +25,7 @@ import {
   exportConfig,
   buildSelectionsFromConfig,
   isProtectedExportPath,
+  templateForPath,
 } from "../lib/commands.js";
 import { isBinaryOnPath } from "../lib/prereq-check.js";
 import { offerInstall } from "../lib/installers.js";
@@ -75,6 +76,7 @@ export function parseArgs(argv) {
     dryRun: false,
     yes: false,
     json: false,
+    live: false,
     help: false,
     version: false,
     servers: null,
@@ -96,6 +98,8 @@ export function parseArgs(argv) {
       result.prune = true;
     } else if (arg === "--json") {
       result.json = true;
+    } else if (arg === "--live") {
+      result.live = true;
     } else if (arg === "--help" || arg === "-h") {
       result.help = true;
     } else if (arg === "--version" || arg === "-v") {
@@ -174,6 +178,7 @@ function printHelp() {
     "  --dry-run                Show what would change without writing anything",
     "  --yes                    Skip confirmations; never runs installers without an explicit interactive yes",
     "  --json                   Machine-readable output (list, doctor)",
+    "  --live                   With doctor, also start each installed server and check that it connects",
     "  --servers <ids>          Comma-separated server specs, skips the interactive picker.",
     "                            Each spec is templateId or templateId:instanceName (e.g. dataverse:dev)",
     "                            Adds or updates the listed servers without touching any others already installed.",
@@ -304,6 +309,7 @@ function describeExternallyManagedGuidance() {
  */
 async function promptForPlaceholders(template) {
   const placeholders = collectPlaceholders(template.config);
+  if (placeholders.length > 0 && template.setupHint) clack.log.info(template.setupHint);
   const answers = [];
   let hasSecret = false;
   for (const placeholder of placeholders) {
@@ -361,9 +367,12 @@ async function runList({ dir, json }) {
   clack.outro("Done.");
 }
 
-async function runDoctor({ dir, homedir, platform, json }) {
+async function runDoctor({ dir, homedir, platform, json, live }) {
   const { runDoctor: doctor } = await import("../lib/doctor.js");
-  const findings = await doctor({ dir, homedir, platform });
+  const spinner = live && !json ? clack.spinner() : null;
+  if (spinner) spinner.start("Connecting to each installed server (the first run may download packages)");
+  const findings = await doctor({ dir, homedir, platform, live });
+  if (spinner) spinner.stop("Connection checks finished.");
 
   if (json) {
     console.log(JSON.stringify(findings, null, 2));
@@ -477,7 +486,7 @@ export function previousTemplateIds({ previousSelections, templates }) {
  * its walkthrough immediately and is reported separately since it never
  * appears in `toAdd`).
  */
-async function resolveInteractiveSelections({ chosenServers, chosenTargets, previousSelections, templates, dryRun }) {
+async function resolveInteractiveSelections({ chosenServers, chosenTargets, previousSelections, templates, groups, dryRun }) {
   const raw = [];
   const reconfigured = [];
 
@@ -527,7 +536,15 @@ async function resolveInteractiveSelections({ chosenServers, chosenTargets, prev
           }
           target = picked;
         }
-        const template = templates.find((t) => t.id === (target.templateId || templateId));
+        const template = templateForPath(
+          templates.find((t) => t.id === (target.templateId || templateId)),
+          absPath,
+          groups
+        );
+        if (template.unsupported) {
+          clack.log.warn(template.unsupported);
+          continue;
+        }
         if (dryRun) {
           reconfigured.push({ absPath, serverId: target.serverId, status: "dry-run" });
           continue;
@@ -728,6 +745,7 @@ async function runInstallFlow(parsed) {
       chosenTargets,
       previousSelections,
       templates,
+      groups,
       dryRun,
     });
     pickerReconfigured = reconfigured;
@@ -746,8 +764,10 @@ async function runInstallFlow(parsed) {
       selections.push(selection);
       continue;
     }
-    const template = templates.find((t) => t.id === templateIdFor(selection));
-    const placeholders = template ? collectPlaceholders(template.config) : [];
+    const baseTemplate = templates.find((t) => t.id === templateIdFor(selection));
+    const template = baseTemplate && templateForPath(baseTemplate, selection.absPath, groups);
+    // An unsupported pairing is skipped, with its reason, by applySelections.
+    const placeholders = template && !template.unsupported ? collectPlaceholders(template.config) : [];
     if (placeholders.length === 0) {
       selections.push(selection);
       if (template && template.id === "pac-cli") pacCliJustConfigured = true;
@@ -780,6 +800,7 @@ async function runInstallFlow(parsed) {
 
   for (const entry of report) {
     clack.log.info(entry.action + " " + entry.serverId + " at " + entry.absPath + ": " + entry.status);
+    if (entry.status === "skipped-unsupported") clack.log.warn(entry.message);
     if (entry.action === "add" && entry.status === "written") {
       const key = entry.absPath + "::" + entry.serverId;
       if (secretSelectionKeys.has(key)) {
@@ -840,11 +861,17 @@ async function runReconfigure(parsed) {
     process.exit(1);
   }
 
-  const template = templates.find((t) => t.id === templateIdFor(chosen));
+  const baseTemplate = templates.find((t) => t.id === templateIdFor(chosen));
+  const template = baseTemplate && templateForPath(baseTemplate, chosen.absPath, resolveTargets(dir, homedir, platform));
   if (!template) {
     clack.log.error("Could not find the template backing this entry (" + templateIdFor(chosen) + ").");
     process.exit(1);
   }
+  if (template.unsupported) {
+    clack.log.error(template.unsupported);
+    process.exit(1);
+  }
+  const hasPlaceholders = collectPlaceholders(template.config).length > 0;
 
   if (parsed.dryRun) {
     clack.log.info(
@@ -852,7 +879,7 @@ async function runReconfigure(parsed) {
         chosen.serverId +
         " at " +
         chosen.absPath +
-        (chosen.hasPlaceholders ? " (prompts skipped in dry run)" : " (no placeholders to fill in)")
+        (hasPlaceholders ? " (prompts skipped in dry run)" : " (no placeholders to fill in)")
     );
     clack.outro("Dry run complete, nothing was written.");
     return;
@@ -878,7 +905,7 @@ async function runReconfigure(parsed) {
     }
   }
 
-  if (!chosen.hasPlaceholders) {
+  if (!hasPlaceholders) {
     clack.log.info(template.label + " has no configurable placeholders -- reapplying its default configuration.");
   } else {
     clack.log.step("Reconfiguring " + template.label + " at " + chosen.absPath);
@@ -1043,7 +1070,7 @@ async function main(parsed) {
   }
 
   if (parsed.command === "doctor") {
-    await runDoctor({ dir: process.cwd(), homedir: os.homedir(), platform: process.platform, json: parsed.json });
+    await runDoctor({ dir: process.cwd(), homedir: os.homedir(), platform: process.platform, json: parsed.json, live: parsed.live });
     return;
   }
 

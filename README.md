@@ -68,6 +68,12 @@ npx bi-agent-kit doctor
 Health-checks everything previously installed: the manifest, each config file, whether entries were hand-edited or removed outside `bi-agent-kit`, whether required CLIs are still on PATH, and whether any setup placeholder was never filled in. Exits nonzero if anything is broken.
 
 ```
+npx bi-agent-kit doctor --live
+```
+
+Also starts (or contacts) each installed server, connects the way your AI tool would, and reports how many tools it lists. It never calls a tool, so it does not read or change your data, and it hides your configured values in any error it prints. Remote servers that need a browser sign-in are reported as reachable, with sign-in untested. Because it runs the commands in your config files, only use it in projects you trust.
+
+```
 npx bi-agent-kit reconfigure
 ```
 
@@ -85,6 +91,7 @@ Picks an already-installed entry from a list and re-runs its setup walkthrough i
 | `--from <file>` | With `init`, import a portable `export` document and install non-interactively |
 | `--yes` | Skip confirmation prompts (never auto-runs installers) |
 | `--json` | Machine-readable output for `list` and `doctor` |
+| `--live` | With `doctor`, also connect to each installed server and list its tools |
 | `--help`, `-h` | Usage for every command and flag |
 | `--version`, `-v` | Print the version |
 
@@ -153,6 +160,7 @@ The Claude Code VS Code extension shares the CLI's configuration files, so Claud
 | Server | What it is | Link |
 |---|---|---|
 | **Power BI MCP** | Semantic model authoring (TMSL/TOM) | [microsoft/powerbi-modeling-mcp](https://github.com/microsoft/powerbi-modeling-mcp) |
+| **Fabric IQ MCP** | Read-only questions over Power BI reports and semantic models (remote) | [Fabric IQ MCP server](https://learn.microsoft.com/en-us/fabric/iq/connectors/fabric-iq-mcp) |
 | **Dataverse MCP** | Dataverse hosted MCP endpoint | [Connect to Dataverse with MCP](https://learn.microsoft.com/en-us/power-apps/maker/data-platform/data-platform-mcp) |
 | **PAC CLI MCP** | Built into the Power Platform CLI | [Power Platform CLI MCP server](https://learn.microsoft.com/en-us/power-platform/developer/howto/use-mcp) |
 | **Fabric MCP** | Fabric REST APIs, item definitions, workspace operations | [Fabric MCP Server quickstart](https://learn.microsoft.com/en-us/rest/api/fabric/articles/mcp-servers/pro-dev-local/get-started-local) |
@@ -161,10 +169,22 @@ The Claude Code VS Code extension shares the CLI's configuration files, so Claud
 | **SQL Server MCP** | Azure SQL, SQL Server, PostgreSQL, MySQL, and Cosmos DB via Data API Builder | [SQL MCP Server quickstart](https://learn.microsoft.com/en-us/azure/data-api-builder/mcp/quickstart-visual-studio-code) |
 | **Snowflake MCP** | Snowflake-managed remote MCP server (Cortex Agents) | [Snowflake MCP Server docs](https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-agents-mcp) |
 | **Postgres MCP** | Postgres database inspection, query, and index-tuning (Postgres MCP Pro) | [crystaldba/postgres-mcp](https://github.com/crystaldba/postgres-mcp) |
+| **Databricks SQL MCP** | Databricks-managed remote server for SQL on Unity Catalog (public preview) | [Databricks managed MCP servers](https://docs.databricks.com/aws/en/agents/mcp-tools/managed-mcp) |
+| **BigQuery MCP** | Google's MCP Toolbox for Databases, preset for BigQuery and read-only | [googleapis/mcp-toolbox](https://github.com/googleapis/mcp-toolbox) |
+| **Tableau MCP** | Published data sources, workbooks, and views on Tableau Cloud or Server | [tableau/tableau-mcp](https://github.com/tableau/tableau-mcp) |
 
-Eight of the nine are official, first-party servers from Microsoft or Snowflake, or maintained directly by the tool vendor (dbt Labs). Postgres MCP is the best-maintained community alternative, since no first-party Postgres MCP server exists. None are roadmap-only.
+Twelve of the thirteen are official servers, maintained by the vendor whose product they connect to. Postgres MCP is the best-maintained community alternative, since no first-party Postgres MCP server exists. None are roadmap-only.
 
-A weekly scheduled workflow (`.github/workflows/freshness.yml`) checks that every template's referenced registry package (npm or PyPI) still exists, so a renamed or unpublished upstream package is caught before it breaks an install.
+A weekly scheduled workflow (`.github/workflows/freshness.yml`) checks that every template's referenced registry package (npm or PyPI) still exists, so a renamed or unpublished upstream package is caught before it breaks an install. It also starts the servers with sample settings to catch releases that break the launch command. Servers that need a real account are checked only up to their own credentials error, and Snowflake, Databricks, SQL Server, and PAC CLI are not started there.
+
+### Remote servers
+
+Fabric IQ, Databricks, and Snowflake are remote, and every AI tool expects a different format for those. `bi-agent-kit` writes the right one for each tool, and skips a pairing the tool cannot run, with the reason:
+
+- **Claude Desktop** config files only support local servers, so all three are skipped there.
+- **Fabric IQ** signs in through Microsoft Entra ID. GitHub Copilot works without extra setup; Claude Code, Cursor, Gemini CLI, Codex CLI, and Junie need the client ID of an Entra app you register, and the setup walkthrough explains how. Windsurf and Roo Code have no documented setting for a client ID, so it is skipped there.
+
+If you installed Snowflake with version 0.1.1 or earlier, run `npx bi-agent-kit doctor`: it flags entries your tool cannot load, and `reconfigure` rewrites them.
 
 ## Safety
 

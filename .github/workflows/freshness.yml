@@ -2,6 +2,7 @@
 #  - template freshness: every registry-backed template package still exists
 #  - upstream drift: new Microsoft MCP catalog servers (template candidates)
 #    and major-version jumps in template packages (re-verify args)
+#  - server startup: the template servers still launch and list their tools
 # Drift findings open a GitHub issue and update the committed state file.
 name: Freshness
 
@@ -11,6 +12,45 @@ on:
   workflow_dispatch:
 
 jobs:
+  # Runs third-party packages, so this job gets no write access or credentials.
+  startup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm ci --ignore-scripts
+      - name: Install uv for the Python servers
+        run: pipx install uv
+      # A second try filters out registry and network blips.
+      - name: Start each template server
+        run: node scripts/check-server-startup.mjs || { sleep 60; node scripts/check-server-startup.mjs; }
+
+  report-startup-failure:
+    needs: startup
+    if: failure()
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open an issue unless one is already open
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Server startup test failing"
+          open=$(gh issue list --state open --limit 200 --json title --jq "[.[] | select(.title == \"$title\")] | length")
+          if [ "$open" = "0" ]; then
+            gh issue create --title "$title" --body "At least one template server no longer starts. See $RUN_URL for which one and why."
+          fi
+
   freshness:
     runs-on: ubuntu-latest
     permissions:

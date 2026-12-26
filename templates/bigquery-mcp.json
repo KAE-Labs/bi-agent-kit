@@ -1,0 +1,14 @@
+{
+  "id": "bigquery",
+  "label": "BigQuery MCP",
+  "description": "Google's MCP Toolbox for Databases, preset for BigQuery and limited to read-only. Npm package toolbox-sdk/server.",
+  "config": {
+    "command": "npx",
+    "args": ["-y", "@toolbox-sdk/server@latest", "--prebuilt", "bigquery", "--stdio"],
+    "env": {
+      "BIGQUERY_PROJECT": "REPLACE_WITH_YOUR_GOOGLE_CLOUD_PROJECT_ID",
+      "BIGQUERY_READONLY": "true"
+    }
+  },
+  "notes": "Uses Google Application Default Credentials: run gcloud auth application-default login first, or the server exits at startup. Remove BIGQUERY_READONLY to allow writes. Google also hosts a remote BigQuery server, but it needs your own OAuth client, so the local server is used here."
+}

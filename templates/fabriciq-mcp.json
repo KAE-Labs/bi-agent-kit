@@ -1,0 +1,14 @@
+{
+  "id": "fabriciq",
+  "label": "Fabric IQ MCP",
+  "description": "Official Microsoft server for asking questions of Power BI reports and semantic models. Read-only, remote, generally available.",
+  "setupHint": "Fabric IQ signs you in through Microsoft Entra ID, which needs an app registration for this tool. Create a single-tenant app at entra.microsoft.com, add the delegated Power BI Service permissions Item.Read.All and Item.Execute.All, and register this tool's OAuth redirect URI (Claude Code: http://localhost:8080/callback, Cursor desktop: http://localhost:8787/callback). Steps: https://learn.microsoft.com/en-us/fabric/iq/connectors/fabric-iq-mcp",
+  "config": {
+    "type": "http",
+    "url": "https://fabriciq.svc.cloud.microsoft/v1/mcp/fabriciq",
+    "oauth": {
+      "clientId": "REPLACE_WITH_YOUR_ENTRA_APP_CLIENT_ID"
+    }
+  },
+  "notes": "Consumption counterpart to the Power BI MCP authoring server. GitHub Copilot has its own registered sign-in app and needs no client ID; other tools need an Entra app registration because Entra does not support dynamic client registration. Service principals are not supported. Row-level and object-level security still apply."
+}

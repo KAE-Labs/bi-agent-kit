@@ -40,6 +40,8 @@
     "pypi:dbt-mcp": "2",
     "npm:@microsoft/fabric-mcp": "1",
     "pypi:postgres-mcp": "0",
-    "npm:@microsoft/powerbi-modeling-mcp": "1"
+    "npm:@microsoft/powerbi-modeling-mcp": "1",
+    "npm:@toolbox-sdk/server": "1",
+    "npm:@tableau/mcp-server": "8"
   }
 }

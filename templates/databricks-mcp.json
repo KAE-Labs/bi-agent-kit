@@ -1,0 +1,13 @@
+{
+  "id": "databricks",
+  "label": "Databricks SQL MCP",
+  "description": "Official Databricks managed MCP server for running SQL on Unity Catalog data. Remote, public preview.",
+  "config": {
+    "type": "http",
+    "url": "https://REPLACE_WITH_YOUR_WORKSPACE_HOSTNAME/api/2.0/mcp/sql",
+    "headers": {
+      "Authorization": "Bearer REPLACE_WITH_YOUR_DATABRICKS_TOKEN"
+    }
+  },
+  "notes": "A workspace admin must enable Managed MCP Servers on the Previews page first. Enter the hostname without https://. The SQL server can write as well as read, limited by the token owner's Unity Catalog permissions, so use a least-privilege identity. For read-only questions against a Genie space, change the URL path to /api/2.0/mcp/genie/ followed by the space ID."
+}
